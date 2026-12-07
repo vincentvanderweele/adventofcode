@@ -19,32 +19,6 @@ input = document
     return { id, type: "from", other, dx, dy, s };
   });
 
-add = ({ x: x1, y: y1 }, { x: x2, y: y2 }) => ({ x: x1 + x2, y: y1 + y2 });
-between = ({ x: x1, y: y1 }, { x: x2, y: y2 }) => ({
-  x: (x1 + x2) / 2,
-  y: (y1 + y2) / 2,
-});
-double = ({ x: x1, y: y1 }, { x: x2, y: y2 }) => ({
-  x: 2 * x2 - x1,
-  y: 2 * y2 - y1,
-});
-
-simple = input.reduce((m, x) => ({ ...m, [x.id]: x }), {});
-solve1 = (id) => {
-  const x = simple[id];
-
-  switch (x.type) {
-    case "location":
-      return { x: x.x, y: x.y };
-    case "from":
-      return add(solve1(x.other), { x: x.dx, y: x.dy });
-    case "between":
-      return between(...x.ids.map(solve1));
-  }
-};
-shovel = solve1("SHOVEL");
-a = `${shovel.x},${shovel.y}`;
-
 inputById = input.reduce((m, rule) => {
   ids = [rule.id, ...(rule.ids ?? []), ...(rule.other ? [rule.other] : [])];
   for (id of ids) {
@@ -124,6 +98,16 @@ diamonds = input
 
 rules = [...input, ...doubles, ...diamonds];
 
+add = ({ x: x1, y: y1 }, { x: x2, y: y2 }) => ({ x: x1 + x2, y: y1 + y2 });
+between = ({ x: x1, y: y1 }, { x: x2, y: y2 }) => ({
+  x: (x1 + x2) / 2,
+  y: (y1 + y2) / 2,
+});
+double = ({ x: x1, y: y1 }, { x: x2, y: y2 }) => ({
+  x: 2 * x2 - x1,
+  y: 2 * y2 - y1,
+});
+
 known = new Map();
 previous = -1;
 while (known.size > previous) {
@@ -176,7 +160,4 @@ while (known.size > previous) {
   }
 }
 
-X = known.get("X");
-b = `${X.x},${X.y}`;
-
-[a, b];
+["SHOVEL", "X"].map((x) => known.get(x)).map(({ x, y }) => `${x},${y}`);
