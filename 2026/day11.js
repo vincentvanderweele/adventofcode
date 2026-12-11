@@ -31,7 +31,7 @@ mergeRanges = (ranges) => {
       { x: min, diff: count },
       { x: max + 1, diff: -count },
     ])
-		// sort by location, then ends before starts
+	// sort by location, then ends before starts
     .sort((a, b) => a.x - b.x || b.diff - a.diff);
 
   const result = [];
