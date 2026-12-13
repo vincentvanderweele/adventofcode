@@ -10,54 +10,66 @@ rooms = document
 
 n = rooms[0].mundane.length;
 
+// this order is chosen so that opposite below works
 neighbors = [
   [0, -1],
   [-1, 0],
   [1, 0],
   [0, 1],
 ];
-directions = neighbors.map((_, i) => i);
-openings = neighbors.map((x) => x.map((x) => [0, (n - 1) / 2, n - 1][x + 1]));
 opposite = (x) => directions.length - x - 1;
-
-toKey = ({ i, j, d }) => `${i},${j},${d}`;
+directions = neighbors.map((_, i) => i);
+openings = neighbors.map((x) => x.map((x) => ((x + 1) * (n - 1)) / 2));
 
 solveRoom = (room, stepCost, startDirection) => {
   const dists = {};
 
   const [i, j] = openings[startDirection];
-  let frontier = [{ i, j, d: startDirection, x: 0 }];
+  let frontier = [{ i, j, d: startDirection, pathCost: 0 }];
 
+  // floodfill the room
   while (frontier.length) {
     const nextFrontier = [];
-    for (const current of frontier) {
-      const { i, j, d: dIn, x } = current;
+    for (const { i, j, d: dIn, pathCost } of frontier) {
+      const char = room[i]?.[j];
 
-      dists[toKey(current)] = x;
+      if (!char) {
+        // store path costs one step outside the room too
+        (dists[i] ??= {})[j] = pathCost;
+        continue;
+      }
 
-      for (const { d: dOut, c } of stepCost[room[i][j]][dIn] ?? []) {
+      const outgoing = Object.entries(stepCost[char][dIn] ?? {});
+      // this is ignoring the case that a room connects left-top and bottom-right
+      // (or similar) but my input has none of those anyway
+      if (outgoing.length) (dists[i] ??= {})[j] = pathCost;
+
+      for (const [dOut, cost] of outgoing) {
         const [di, dj] = neighbors[dOut];
-        const next = { i: i + di, j: j + dj, d: opposite(dOut), x: x + c };
-        if (room[next.i]?.[next.j]) {
-          nextFrontier.push(next);
-        }
+        nextFrontier.push({
+          i: i + di,
+          j: j + dj,
+          d: opposite(dOut),
+          pathCost: pathCost + cost,
+        });
       }
     }
     frontier = nextFrontier;
   }
 
-  return directions
-    .filter((d) => d !== startDirection)
-    .map((dOut) => {
-      const [i, j] = openings[dOut];
+  // gather paths lenghts to other exists
+  const result = {};
+  for (const dOut of directions) {
+    if (dOut === startDirection) continue;
 
-      const cost = stepCost[room[i][j]][dOut]
-        .map(({ d: dIn, c }) => c + dists[toKey({ i, j, d: dIn })])
-        .find((x) => x >= 0);
+    const [i, j] = openings[dOut];
+    const [di, dj] = neighbors[dOut];
 
-      return cost && { d: dOut, c: cost };
-    })
-    .filter((x) => x);
+    const cost = dists[i + di]?.[j + dj];
+
+    if (cost) result[dOut] = cost;
+  }
+  return result;
 };
 
 solveRooms = (rooms, roomType, stepCost) =>
@@ -65,12 +77,10 @@ solveRooms = (rooms, roomType, stepCost) =>
     rooms.map((room) => [
       room.name,
       Object.fromEntries(
-        directions
-          .map((startDirection) => [
-            startDirection,
-            solveRoom(room[roomType], stepCost, startDirection),
-          ])
-          .filter((x) => x[1].length),
+        directions.map((startDirection) => [
+          startDirection,
+          solveRoom(room[roomType], stepCost, startDirection),
+        ]),
       ),
     ]),
   );
@@ -79,7 +89,7 @@ stepCostBase = {
   ".": Object.fromEntries(
     directions.map((s) => [
       s,
-      directions.filter((e) => s !== e).map((e) => ({ d: e, c: 1 })),
+      Object.fromEntries(directions.filter((e) => s !== e).map((e) => [e, 1])),
     ]),
   ),
   "#": {},
@@ -91,4 +101,4 @@ for (let k = 0; k < 9; k++) {
   nextStepCost = solveRooms(rooms, "recursive", nextStepCost);
 }
 
-nextStepCost.T[0][0].c - 1;
+nextStepCost.T[0][opposite(0)] - 1;
